@@ -19,7 +19,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def download_cobalt(url, d):
     async with httpx.AsyncClient(timeout=120, headers={"User-Agent": "Mozilla/5.0"}) as client:
-        r = await client.post("https://api.cobalt.tools/api/json", json={"url": url})
+        r = await client.post("https://cobalt.tools/api/json", json={"url": url})
         try:
             data = r.json()
         except Exception:
