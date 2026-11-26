@@ -1,4 +1,4 @@
-import base64
+import os, base64, tempfile, asyncio, threading
 # Optional cookies for YouTube (base64-encoded cookies.txt in COOKIES env var)
 cookies_path = None
 cookies_b64 = os.getenv("COOKIES")
