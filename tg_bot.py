@@ -28,16 +28,17 @@ async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         with tempfile.TemporaryDirectory() as d:
             opts = {
-                "format": "best/bestvideo+bestaudio/best",
+                "format": None,
                 "outtmpl": os.path.join(d, "%(id)s_%(autonumber)s.%(ext)s"),
                 "merge_output_format": "mp4",
-                "noplaylist": True,
+                "noplaylist": False,
                 "quiet": False,
                 "no_warnings": False,
                 "socket_timeout": 30,
                 "retries": 3,
                 "fragment_retries": 3,
                 "impersonate": "chrome",
+                "writethumbnail": True,
             }
             deno = shutil.which("deno")
             if deno:
