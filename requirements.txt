@@ -2,3 +2,4 @@ python-telegram-bot
 flask
 yt-dlp
 curl_cffi
+httpx
