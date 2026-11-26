@@ -1,9 +1,20 @@
-import os, tempfile, asyncio
+import os, tempfile, asyncio, threading
+from flask import Flask
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 import yt_dlp
 
 TOKEN = os.getenv("BOT_TOKEN", "")
+PORT = int(os.getenv("PORT", "10000"))
+
+# Health endpoint for Render web service
+app = Flask(__name__)
+@app.route("/")
+def health():
+    return "OK", 200
+
+def run_web():
+    app.run(host="0.0.0.0", port=PORT)
 
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Send a TikTok or YouTube link and I'll send the video.")
@@ -26,10 +37,11 @@ async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"Error: {e}")
 
 def main():
-    app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
-    app.run_polling()
+    threading.Thread(target=run_web, daemon=True).start()
+    application = Application.builder().token(TOKEN).build()
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
+    application.run_polling()
 
 if __name__ == "__main__":
     main()
