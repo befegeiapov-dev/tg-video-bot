@@ -1,11 +1,4 @@
-import os, base64, tempfile, asyncio, threading
-# Optional cookies for YouTube (base64-encoded cookies.txt in COOKIES env var)
-cookies_path = None
-cookies_b64 = os.getenv("COOKIES")
-if cookies_b64:
-    cookies_path = "/tmp/cookies.txt"
-    with open(cookies_path, "wb") as f:
-        f.write(base64.b64decode(cookies_b64))
+import os, tempfile, asyncio, threading, shutil
 from flask import Flask
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -14,7 +7,6 @@ import yt_dlp
 TOKEN = os.getenv("BOT_TOKEN", "")
 PORT = int(os.getenv("PORT", "10000"))
 
-# Health endpoint for Render web service
 app = Flask(__name__)
 @app.route("/")
 def health():
@@ -24,37 +16,50 @@ def run_web():
     app.run(host="0.0.0.0", port=PORT)
 
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Send a TikTok or YouTube link and I'll send the video.")
+    await update.message.reply_text("Send a link and I'll send the media.")
 
 async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     url = update.message.text.strip()
-    if not ("tiktok.com" in url or "youtube.com" in url or "youtu.be" in url):
-        await update.message.reply_text("Please send a TikTok or YouTube link.")
+    if not url.startswith("http"):
+        await update.message.reply_text("Please send a link.")
         return
     await update.message.reply_text("Downloading...")
     loop = asyncio.get_event_loop()
     try:
         with tempfile.TemporaryDirectory() as d:
-            opts = {"outtmpl": os.path.join(d, "%(id)s.%(ext)s"), "format": "best[ext=mp4]/best", "quiet": True, "nocheckcertificate": True, "http_headers": {"User-Agent": "Mozilla/5.0"}, "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}}}
-            if cookies_path:
-                opts["cookiefile"] = cookies_path
-            info = await loop.run_in_executor(None, lambda: yt_dlp.YoutubeDL(opts).extract_info(url, download=True))
-            fname = yt_dlp.YoutubeDL(opts).prepare_filename(info)
-            with open(fname, "rb") as f:
-                await update.message.reply_video(video=f, caption=info.get("title", ""))
+            opts = {
+                "format": "best/bestvideo+bestaudio/best",
+                "outtmpl": os.path.join(d, "%(id)s_%(autonumber)s.%(ext)s"),
+                "merge_output_format": "mp4",
+                "noplaylist": True,
+                "quiet": False,
+                "no_warnings": False,
+                "socket_timeout": 30,
+                "retries": 3,
+                "fragment_retries": 3,
+                "impersonate": "chrome",
+            }
+            deno = shutil.which("deno")
+            if deno:
+                opts["js_runtimes"] = {"deno": {"path": deno}}
+            await loop.run_in_executor(None, lambda: yt_dlp.YoutubeDL(opts).download([url]))
+            sent = False
+            for f in sorted(os.listdir(d)):
+                p = os.path.join(d, f)
+                with open(p, "rb") as fh:
+                    if f.lower().endswith((".jpg",".jpeg",".png",".webp")):
+                        await update.message.reply_photo(photo=fh)
+                    elif f.lower().endswith((".mp3",".m4a",".opus")):
+                        await update.message.reply_audio(audio=fh)
+                    else:
+                        await update.message.reply_video(video=fh)
+                sent = True
+            if not sent:
+                await update.message.reply_text("No media found.")
     except Exception as e:
-        await update.message.reply_text(f"Error: {e}")
+        await update.message.reply_text(f"Error: {str(e)[:500]}")
 
-def keep_alive():
-    import urllib.request, time
-    url = os.getenv("RENDER_EXTERNAL_URL", "http://localhost:" + str(PORT))
-    while True:
-        try:
-            urllib.request.urlopen(url + "/", timeout=10)
-        except Exception:
-            pass
-        time.sleep(300)
-threading.Thread(target=keep_alive, daemon=True).start()
+def main():
     threading.Thread(target=run_web, daemon=True).start()
     application = Application.builder().token(TOKEN).build()
     application.add_handler(CommandHandler("start", start))
