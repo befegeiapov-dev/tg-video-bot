@@ -28,7 +28,7 @@ async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     loop = asyncio.get_event_loop()
     try:
         with tempfile.TemporaryDirectory() as d:
-            opts = {"outtmpl": os.path.join(d, "%(id)s.%(ext)s"), "format": "best[ext=mp4]/best", "quiet": True}
+            opts = {"outtmpl": os.path.join(d, "%(id)s.%(ext)s"), "format": "best[ext=mp4]/best", "quiet": True, "extractor_args": {"youtube": {"player_client": ["android", "web"]}}}
             info = await loop.run_in_executor(None, lambda: yt_dlp.YoutubeDL(opts).extract_info(url, download=True))
             fname = yt_dlp.YoutubeDL(opts).prepare_filename(info)
             with open(fname, "rb") as f:
