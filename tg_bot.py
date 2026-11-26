@@ -18,11 +18,14 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Send a TikTok or YouTube link and I'll send the video.")
 
 async def download_cobalt(url, d):
-    async with httpx.AsyncClient(timeout=120) as client:
+    async with httpx.AsyncClient(timeout=120, headers={"User-Agent": "Mozilla/5.0"}) as client:
         r = await client.post("https://api.cobalt.tools/api/json", json={"url": url})
-        data = r.json()
+        try:
+            data = r.json()
+        except Exception:
+            raise Exception(f"cobalt non-json: {r.text[:200]}")
         if data.get("status") not in ("redirect", "tunnel", "picker"):
-            raise Exception(data.get("text", "cobalt error"))
+            raise Exception(data.get("text", data.get("error", "cobalt error")))
         dl_url = data.get("url") or (data.get("picker", [{}])[0].get("url") if data.get("picker") else None)
         if not dl_url:
             raise Exception("no download url")
