@@ -45,7 +45,16 @@ async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f"Error: {e}")
 
-def main():
+def keep_alive():
+    import urllib.request, time
+    url = os.getenv("RENDER_EXTERNAL_URL", "http://localhost:" + str(PORT))
+    while True:
+        try:
+            urllib.request.urlopen(url + "/", timeout=10)
+        except Exception:
+            pass
+        time.sleep(300)
+threading.Thread(target=keep_alive, daemon=True).start()
     threading.Thread(target=run_web, daemon=True).start()
     application = Application.builder().token(TOKEN).build()
     application.add_handler(CommandHandler("start", start))
