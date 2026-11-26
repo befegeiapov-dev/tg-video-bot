@@ -39,7 +39,7 @@ async def handle(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 clients = ["web"]
             else:
                 clients = ["android"]
-            opts = {"outtmpl": os.path.join(d, "%(id)s.%(ext)s"), "format": "best", "quiet": True, "nocheckcertificate": True, "http_headers": {"User-Agent": "Mozilla/5.0"}, "extractor_args": {"youtube": {"player_client": clients}}}
+            opts = {"outtmpl": os.path.join(d, "%(id)s.%(ext)s"), "format": None, "quiet": True, "nocheckcertificate": True, "http_headers": {"User-Agent": "Mozilla/5.0"}, "extractor_args": {"youtube": {"player_client": clients}}}
             if cookies_path:
                 opts["cookiefile"] = cookies_path
             info = await loop.run_in_executor(None, lambda: yt_dlp.YoutubeDL(opts).extract_info(url, download=True))
